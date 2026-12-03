@@ -24,12 +24,9 @@ body.alarm-active { animation: alarmBody 0.8s linear infinite; }
 #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
 #app { position: relative; z-index: 2; max-width: 640px; margin: 0 auto; }
 
-/* DOLU ALARMI — EKRANI RENGARENK YAPAN OVERLAY */
 #alarm-overlay {
   position: fixed; inset: 0;
-  pointer-events: none;
-  z-index: 100;
-  display: none;
+  pointer-events: none; z-index: 100; display: none;
   background: linear-gradient(45deg, #ff0044, #ff8800, #ffee00, #22ff22, #00ffee, #0088ff, #8800ff, #ff0044);
   background-size: 400% 400%;
   animation: alarmRainbow 1.2s linear infinite;
@@ -42,14 +39,12 @@ body.alarm-active { animation: alarmBody 0.8s linear infinite; }
 }
 body.alarm-active #alarm-overlay { display: block; }
 
-/* HATIRLATICI BAR */
 .reminder-bar {
   position: sticky; top: 0; z-index: 50;
   background: linear-gradient(135deg, #ff6b9d, #c44569, #8b5cf6, #ff6b9d);
   background-size: 400% 400%;
   animation: grad 4s ease infinite, glow 2s ease-in-out infinite;
-  padding: 8px; border-radius: 14px;
-  margin-bottom: 14px;
+  padding: 8px; border-radius: 14px; margin-bottom: 14px;
 }
 @keyframes grad { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
 @keyframes glow {
@@ -64,7 +59,6 @@ body.alarm-active #alarm-overlay { display: block; }
   75%  { box-shadow: 0 0 22px #8800ff, 0 0 6px #fff inset; }
   100% { box-shadow: 0 0 22px #ff0044, 0 0 6px #fff inset; }
 }
-
 .rem-input {
   display: block; width: 100%; padding: 7px 10px; margin: 3px 0;
   border: none; border-radius: 8px;
@@ -89,7 +83,6 @@ body.alarm-active #alarm-overlay { display: block; }
   100% { background: linear-gradient(90deg,#ff0044,#ff8800); box-shadow: 0 0 14px #ff0044; }
 }
 
-/* DOLU BANNER */
 #hail-banner { margin-bottom: 12px; }
 .hail-banner-inner {
   display: flex; align-items: center; justify-content: center; gap: 10px;
@@ -107,7 +100,6 @@ body.alarm-active #alarm-overlay { display: block; }
   cursor: pointer; flex-shrink: 0;
 }
 
-/* KARTLAR */
 .card {
   background: rgba(30,41,59,0.72);
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
@@ -121,11 +113,40 @@ body.alarm-active #alarm-overlay { display: block; }
 .current .temp { font-size: 58px; font-weight: 200; line-height: 1; margin: 4px 0; color: #f8fafc; }
 .current .desc { font-size: 15px; color: #cbd5e1; }
 #temp-chart { width: 100%; display: block; }
-#map { height: 220px; border-radius: 12px; margin-bottom: 10px; background: #1e293b; }
+
+#map { height: 300px; border-radius: 12px; margin-bottom: 10px; background: #1e293b; }
 #slider-wrap { padding: 4px 2px; }
 #hour-slider { width: 100%; accent-color: #3b82f6; margin: 6px 0 8px; }
 #slider-label { text-align: center; font-size: 13px; color: #cbd5e1; font-variant-numeric: tabular-nums; }
 #slider-label b { color: #f1f5f9; }
+
+.map-legend {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 8px; flex-wrap: wrap;
+  font-size: 10px; color: #94a3b8;
+}
+.map-legend .lg-item {
+  padding: 2px 7px; border-radius: 8px;
+  color: #fff; font-weight: 700; font-size: 10px;
+}
+.rain-label-container { background: transparent; border: none; }
+.rain-label {
+  display: inline-block; padding: 2px 6px;
+  border-radius: 10px; color: #fff;
+  font-size: 11px; font-weight: 800;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.5);
+  box-shadow: 0 2px 5px rgba(0,0,0,0.45);
+  white-space: nowrap;
+  transition: background 0.2s;
+}
+.user-dot {
+  width: 14px; height: 14px;
+  background: #22d3ee;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 8px #22d3ee, 0 0 16px rgba(34,211,238,0.6);
+}
+
 .daily-list { display: flex; flex-direction: column; gap: 6px; }
 .daily-item {
   display: grid; grid-template-columns: 62px 30px 1fr auto;
@@ -156,7 +177,6 @@ body.alarm-active #alarm-overlay { display: block; }
 </div>
 
 <script>
-/* ---------- HAVA DURUMU KODLARI ---------- */
 const WCODE = {
   0:['Açık','☀️'],1:['Az bulutlu','🌤️'],2:['Parçalı bulutlu','⛅'],3:['Kapalı','☁️'],
   45:['Sisli','🌫️'],48:['Kırağılı sis','🌫️'],
@@ -174,7 +194,6 @@ const WCODE = {
 const REM_KEY = 'weather_reminders_v1';
 const remInputs = [...document.querySelectorAll('.rem-input')];
 const reminderBar = document.getElementById('reminder-bar');
-
 function updateReminderVisuals() {
   remInputs.forEach(inp => inp.classList.toggle('filled', inp.value.trim() !== ''));
   reminderBar.classList.toggle('all-filled', remInputs.every(i => i.value.trim() !== ''));
@@ -191,7 +210,6 @@ updateReminderVisuals();
 
 /* ---------- SES / ALARM ---------- */
 let audioCtx = null, alarmInterval = null, hailDismissed = false;
-
 function ensureAudio() {
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -200,14 +218,11 @@ function ensureAudio() {
 }
 document.addEventListener('touchstart', ensureAudio, { once: true });
 document.addEventListener('click', ensureAudio, { once: true });
-
 function playAlarm() {
-  ensureAudio();
-  if (!audioCtx) return;
+  ensureAudio(); if (!audioCtx) return;
   const beep = () => {
     try {
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
       osc.connect(gain); gain.connect(audioCtx.destination);
       osc.type = 'square';
       const t = audioCtx.currentTime;
@@ -224,51 +239,40 @@ function playAlarm() {
   if (alarmInterval) clearInterval(alarmInterval);
   alarmInterval = setInterval(beep, 650);
 }
-function stopAlarm() {
-  if (alarmInterval) { clearInterval(alarmInterval); alarmInterval = null; }
-}
-
+function stopAlarm() { if (alarmInterval) { clearInterval(alarmInterval); alarmInterval = null; } }
 function triggerHailAlarm() {
   if (hailDismissed) return;
   document.body.classList.add('alarm-active');
   const banner = document.createElement('div');
   banner.id = 'hail-banner';
-  banner.innerHTML = `
-    <div class="hail-banner-inner">
+  banner.innerHTML = `<div class="hail-banner-inner">
       <span>⚠️ DOLU UYARISI! ⚠️</span>
       <button id="dismiss-alarm">DURDUR</button>
     </div>`;
-  const app = document.getElementById('app');
-  app.insertBefore(banner, reminderBar);
+  document.getElementById('app').insertBefore(banner, reminderBar);
   playAlarm();
   document.getElementById('dismiss-alarm').addEventListener('click', () => {
     hailDismissed = true;
     document.body.classList.remove('alarm-active');
-    banner.remove();
-    stopAlarm();
+    banner.remove(); stopAlarm();
   });
 }
 
-/* ---------- YAĞMUR / KAR EFEKTİ (GÜÇLENDİRİLMİŞ) ---------- */
+/* ---------- YAĞMUR / KAR EFEKTİ ---------- */
 const fx = document.getElementById('fx');
 const fxctx = fx.getContext('2d');
 let fxType = null, particles = [];
-
 function resizeFx() { fx.width = innerWidth; fx.height = innerHeight; }
 resizeFx();
-
 function setEffect(type, pop = 0) {
   fxType = type; particles = [];
   if (!type) { fxctx.clearRect(0,0,fx.width,fx.height); return; }
-
   if (type === 'rain') {
-    // pop (0-100) → yoğunluk ve sayı ölçeklenir
-    const intensity = 1 + (pop / 100) * 2.5;          // 1.0 → 3.5x
-    const count = Math.floor(100 + pop * 3.5);        // 100 → 450 damla
+    const intensity = 1 + (pop / 100) * 2.5;
+    const count = Math.floor(100 + pop * 3.5);
     for (let i = 0; i < count; i++) {
       particles.push({
-        x: Math.random()*fx.width,
-        y: Math.random()*fx.height,
+        x: Math.random()*fx.width, y: Math.random()*fx.height,
         v: (9 + Math.random()*6) * intensity,
         s: (8 + Math.random()*8) * intensity,
         o: 0.25 + Math.random()*0.5,
@@ -280,8 +284,7 @@ function setEffect(type, pop = 0) {
     const count = Math.floor(70 + pop * 2.5);
     for (let i = 0; i < count; i++) {
       particles.push({
-        x: Math.random()*fx.width,
-        y: Math.random()*fx.height,
+        x: Math.random()*fx.width, y: Math.random()*fx.height,
         v: 0.4 + Math.random()*1.2,
         s: 1.4 + Math.random()*2.6,
         o: 0.2 + Math.random()*0.45
@@ -289,7 +292,6 @@ function setEffect(type, pop = 0) {
     }
   }
 }
-
 function fxLoop() {
   fxctx.clearRect(0, 0, fx.width, fx.height);
   if (fxType === 'rain') {
@@ -301,8 +303,7 @@ function fxLoop() {
       fxctx.moveTo(p.x, p.y);
       fxctx.lineTo(p.x - p.tilt * 2, p.y + p.s);
       fxctx.stroke();
-      p.y += p.v;
-      p.x -= p.tilt;
+      p.y += p.v; p.x -= p.tilt;
       if (p.y > fx.height + 20) { p.y = -20; p.x = Math.random()*fx.width; }
       if (p.x < -20) p.x = fx.width + 20;
     }
@@ -313,8 +314,7 @@ function fxLoop() {
       fxctx.beginPath();
       fxctx.arc(p.x, p.y, p.s, 0, Math.PI*2);
       fxctx.fill();
-      p.y += p.v;
-      p.x += Math.sin(p.y/50) * 0.5;
+      p.y += p.v; p.x += Math.sin(p.y/50) * 0.5;
       if (p.y > fx.height + 10) { p.y = -10; p.x = Math.random()*fx.width; }
     }
   }
@@ -324,7 +324,7 @@ function fxLoop() {
 fxLoop();
 
 /* ---------- DURUM & API ---------- */
-const state = { lat: 41.0082, lon: 28.9784, data: null, startIdx: 0 };
+const state = { lat: 41.0082, lon: 28.9784, data: null, startIdx: 0, gridPoints: [], mapMarkers: [] };
 
 function getPosition() {
   return new Promise((resolve) => {
@@ -347,6 +347,17 @@ async function fetchWeather(lat, lon) {
   return r.json();
 }
 
+async function fetchGridWeather(points) {
+  const lats = points.map(p => p.lat.toFixed(3)).join(',');
+  const lons = points.map(p => p.lon.toFixed(3)).join(',');
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}` +
+    `&hourly=precipitation_probability&timezone=auto&forecast_days=2`;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('Grid API');
+  const json = await r.json();
+  return Array.isArray(json) ? json : [json];
+}
+
 function findStartIdx(times) {
   const now = new Date();
   const target = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}T${String(now.getHours()).padStart(2,'0')}:00`;
@@ -355,20 +366,53 @@ function findStartIdx(times) {
   return idx < 0 ? 0 : idx;
 }
 
+/* İlçe grid noktaları — 4x4 (16 nokta), ~6km aralıklı */
+function generateGridPoints(lat, lon) {
+  const pts = [];
+  const km = 6;
+  const dLat = km / 111;
+  const dLon = km / (111 * Math.cos(lat * Math.PI / 180));
+  for (let dy = -1.5; dy <= 1.5; dy++) {
+    for (let dx = -1.5; dx <= 1.5; dx++) {
+      pts.push({ lat: lat + dy * dLat, lon: lon + dx * dLon, pop: [] });
+    }
+  }
+  return pts;
+}
+
 /* ---------- RENDER ---------- */
-function renderAll(data) {
+async function renderAll(data) {
   state.data = data;
   state.startIdx = findStartIdx(data.hourly.time);
+
   renderCurrent(data);
   renderDaily(data);
   renderSlider(data);
-  setupMap();
   redrawChart();
 
   const eff = decideEffect(data.hourly, state.startIdx);
   setEffect(eff.type, eff.pop);
-
   if (hasHail(data.hourly, state.startIdx)) triggerHailAlarm();
+
+  // İlçe grid verisini çek
+  state.gridPoints = generateGridPoints(state.lat, state.lon);
+  try {
+    const gridData = await fetchGridWeather(state.gridPoints);
+    const mainTimes = data.hourly.time;
+    state.gridPoints.forEach((p, i) => {
+      const g = gridData[i];
+      if (!g || !g.hourly) { p.pop = new Array(mainTimes.length).fill(0); return; }
+      p.pop = mainTimes.map(t => {
+        const gi = g.hourly.time.indexOf(t);
+        return gi >= 0 ? (g.hourly.precipitation_probability[gi] || 0) : 0;
+      });
+    });
+  } catch (e) {
+    state.gridPoints.forEach(p => p.pop = new Array(data.hourly.time.length).fill(0));
+  }
+
+  setupMap();
+  updateMapForHour(state.startIdx);
 }
 
 function renderCurrent(data) {
@@ -385,11 +429,18 @@ function renderCurrent(data) {
     </div>
     <div class="card"><div class="card-title">Gün İçi Sıcaklık</div><canvas id="temp-chart"></canvas></div>
     <div class="card">
-      <div class="card-title">Saatlik Yağış Haritası</div>
+      <div class="card-title">İlçelere Göre Saatlik Yağış Olasılığı</div>
       <div id="map"></div>
       <div id="slider-wrap">
         <input type="range" id="hour-slider" min="0" max="23" value="0" step="1">
         <div id="slider-label"></div>
+      </div>
+      <div class="map-legend">
+        <span>Yağış:</span>
+        <span class="lg-item" style="background:#94a3b8">%0-19</span>
+        <span class="lg-item" style="background:#60a5fa">%20-39</span>
+        <span class="lg-item" style="background:#3b82f6">%40-69</span>
+        <span class="lg-item" style="background:#ef4444">%70+</span>
       </div>
     </div>
     <div class="card"><div class="card-title">7 Günlük Tahmin</div><div class="daily-list" id="daily-list"></div></div>
@@ -426,29 +477,71 @@ function renderDaily(data) {
 }
 
 /* ---------- HARİTA & SLIDER ---------- */
-let map = null, rainCircle = null;
+let map = null;
+
+function popColor(pop) {
+  return pop >= 70 ? '#ef4444' : pop >= 40 ? '#3b82f6' : pop >= 20 ? '#60a5fa' : '#94a3b8';
+}
 
 function setupMap() {
   const lat = state.lat, lon = state.lon;
   if (map) { try { map.remove(); } catch(e){} map = null; }
-  map = L.map('map', { zoomControl: false, attributionControl: false }).setView([lat, lon], 11);
+  map = L.map('map', { zoomControl: false, attributionControl: false }).setView([lat, lon], 10);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
-  rainCircle = L.circle([lat, lon], {
-    radius: 4000, color: '#3b82f6', fillColor: '#3b82f6', fillOpacity: 0.28, weight: 2
+
+  // Kullanıcı konumu
+  L.marker([lat, lon], {
+    icon: L.divIcon({ className: 'rain-label-container', html: '<div class="user-dot"></div>', iconSize: [20,20], iconAnchor: [10,10] }),
+    interactive: false
   }).addTo(map);
+
+  // İlçe grid noktaları
+  state.mapMarkers = state.gridPoints.map(p => {
+    const circle = L.circle([p.lat, p.lon], {
+      radius: 3000, color: '#94a3b8', fillColor: '#94a3b8',
+      fillOpacity: 0.15, weight: 1.5
+    }).addTo(map);
+
+    const label = L.marker([p.lat, p.lon], {
+      icon: L.divIcon({
+        className: 'rain-label-container',
+        html: '<div class="rain-label" style="background:#94a3b8">%0</div>',
+        iconSize: [42, 20], iconAnchor: [21, 10]
+      }),
+      interactive: false
+    }).addTo(map);
+
+    return { point: p, circle, label };
+  });
+
   setTimeout(() => { if (map) map.invalidateSize(); }, 60);
 }
-function updateMap(pop) {
-  if (!rainCircle) return;
-  const color = pop >= 70 ? '#ef4444' : pop >= 40 ? '#3b82f6' : pop >= 20 ? '#60a5fa' : '#94a3b8';
-  rainCircle.setStyle({ color, fillColor: color });
-  rainCircle.setRadius(3000 + pop * 90);
+
+function updateMapForHour(globalIdx) {
+  if (!state.mapMarkers.length) return;
+  state.mapMarkers.forEach(m => {
+    const pop = (m.point.pop && m.point.pop[globalIdx]) || 0;
+    const color = popColor(pop);
+    m.circle.setStyle({ color, fillColor: color, fillOpacity: 0.12 + pop * 0.004 });
+    m.circle.setRadius(2200 + pop * 60);
+
+    const container = m.label.getElement();
+    if (container) {
+      const span = container.querySelector('.rain-label');
+      if (span) {
+        span.textContent = '%' + pop;
+        span.style.background = color;
+      }
+    }
+  });
 }
+
 function renderSlider(data) {
   const slider = document.getElementById('hour-slider');
   const label = document.getElementById('slider-label');
   if (!slider) return;
   const h = data.hourly, start = state.startIdx;
+
   function update() {
     const offset = +slider.value;
     const i = Math.min(start + offset, h.time.length - 1);
@@ -458,7 +551,7 @@ function renderSlider(data) {
     const [desc] = WCODE[h.weathercode[i]] || [''];
     const c = pop >= 60 ? '#ef4444' : pop >= 30 ? '#3b82f6' : '#94a3b8';
     label.innerHTML = `<b>${timeStr}</b> · ${temp}° · ${desc} · Yağış <b style="color:${c}">%${pop}</b>`;
-    updateMap(pop);
+    updateMapForHour(i);
   }
   slider.addEventListener('input', update);
   update();
@@ -534,7 +627,6 @@ function decideEffect(hourly, startIdx) {
   else if (rain > 0) type = 'rain';
   return { type, pop: maxPop };
 }
-
 function hasHail(hourly, startIdx) {
   for (let k = 0; k < 24; k++) {
     const i = startIdx + k;
@@ -553,7 +645,7 @@ async function init() {
   if (pos) { state.lat = pos.lat; state.lon = pos.lon; }
   try {
     const data = await fetchWeather(state.lat, state.lon);
-    renderAll(data);
+    await renderAll(data);
   } catch (e) {
     document.getElementById('content').innerHTML =
       '<div class="loading">Hava durumu alınamadı.<br>İnternet bağlantınızı kontrol edin.</div>';
