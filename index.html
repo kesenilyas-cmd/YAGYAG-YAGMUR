@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0b1120">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Hava Durumu</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b1120; color: #e2e8f0; min-height: 100vh; overflow-x: hidden; transition: background 0.4s; }
+body { padding: 10px 12px 40px; }
+body.alarm-active { animation: alarmBody 0.8s linear infinite; }
+@keyframes alarmBody {
+  0%   { background: #1a0010; }
+  25%  { background: #1a1000; }
+  50%  { background: #001a10; }
+  75%  { background: #00001a; }
+  100% { background: #1a0010; }
+}
+#fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+#app { position: relative; z-index: 2; max-width: 640px; margin: 0 auto; }
+
+/* DOLU ALARMI — EKRANI RENGARENK YAPAN OVERLAY */
+#alarm-overlay {
+  position: fixed; inset: 0;
+  pointer-events: none;
+  z-index: 100;
+  display: none;
+  background: linear-gradient(45deg, #ff0044, #ff8800, #ffee00, #22ff22, #00ffee, #0088ff, #8800ff, #ff0044);
+  background-size: 400% 400%;
+  animation: alarmRainbow 1.2s linear infinite;
+  mix-blend-mode: overlay;
+  opacity: 0.55;
+}
+@keyframes alarmRainbow {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 400% 50%; }
+}
+body.alarm-active #alarm-overlay { display: block; }
+
+/* HATIRLATICI BAR */
+.reminder-bar {
+  position: sticky; top: 0; z-index: 50;
+  background: linear-gradient(135deg, #ff6b9d, #c44569, #8b5cf6, #ff6b9d);
+  background-size: 400% 400%;
+  animation: grad 4s ease infinite, glow 2s ease-in-out infinite;
+  padding: 8px; border-radius: 14px;
+  margin-bottom: 14px;
+}
+@keyframes grad { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+@keyframes glow {
+  0%,100% { box-shadow: 0 0 12px rgba(255,107,157,0.55); }
+  50%     { box-shadow: 0 0 30px rgba(255,190,90,0.95); }
+}
+.reminder-bar.all-filled { animation: grad 1.2s linear infinite, superGlow 0.7s ease-in-out infinite; }
+@keyframes superGlow {
+  0%   { box-shadow: 0 0 22px #ff0044, 0 0 6px #fff inset; }
+  25%  { box-shadow: 0 0 22px #ffee00, 0 0 6px #fff inset; }
+  50%  { box-shadow: 0 0 22px #00ffee, 0 0 6px #fff inset; }
+  75%  { box-shadow: 0 0 22px #8800ff, 0 0 6px #fff inset; }
+  100% { box-shadow: 0 0 22px #ff0044, 0 0 6px #fff inset; }
+}
+
+.rem-input {
+  display: block; width: 100%; padding: 7px 10px; margin: 3px 0;
+  border: none; border-radius: 8px;
+  background: rgba(255,255,255,0.94); color: #1e1e2e;
+  font-size: 14px; font-weight: 600; outline: none;
+  transition: transform 0.15s;
+}
+.rem-input::placeholder { color: #9c9cb4; font-weight: 500; }
+.rem-input.filled {
+  animation: rainbowPulse 2.4s linear infinite;
+  color: #000; font-weight: 800;
+  text-shadow: 0 0 3px rgba(255,255,255,0.95);
+}
+@keyframes rainbowPulse {
+  0%   { background: linear-gradient(90deg,#ff0044,#ff8800); box-shadow: 0 0 14px #ff0044; }
+  14%  { background: linear-gradient(90deg,#ff8800,#ffee00); box-shadow: 0 0 14px #ff8800; }
+  28%  { background: linear-gradient(90deg,#ffee00,#22ff22); box-shadow: 0 0 14px #ffee00; }
+  42%  { background: linear-gradient(90deg,#22ff22,#00ffee); box-shadow: 0 0 14px #22ff22; }
+  57%  { background: linear-gradient(90deg,#00ffee,#0088ff); box-shadow: 0 0 14px #00ffee; }
+  71%  { background: linear-gradient(90deg,#0088ff,#8800ff); box-shadow: 0 0 14px #0088ff; }
+  85%  { background: linear-gradient(90deg,#8800ff,#ff0044); box-shadow: 0 0 14px #8800ff; }
+  100% { background: linear-gradient(90deg,#ff0044,#ff8800); box-shadow: 0 0 14px #ff0044; }
+}
+
+/* DOLU BANNER */
+#hail-banner { margin-bottom: 12px; }
+.hail-banner-inner {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 12px 14px; border-radius: 12px;
+  background: linear-gradient(90deg,#ff0044,#ff8800,#ffee00,#22ff22,#00ffee,#8800ff,#ff0044);
+  background-size: 300% 100%;
+  animation: slideGrad 1.5s linear infinite;
+  color: #000; font-weight: 900; font-size: 15px;
+  box-shadow: 0 0 30px rgba(255,0,68,0.8);
+}
+@keyframes slideGrad { 0%{background-position:0% 50%} 100%{background-position:300% 50%} }
+#dismiss-alarm {
+  padding: 7px 14px; border: none; border-radius: 8px;
+  background: #000; color: #fff; font-weight: 800; font-size: 13px;
+  cursor: pointer; flex-shrink: 0;
+}
+
+/* KARTLAR */
+.card {
+  background: rgba(30,41,59,0.72);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(148,163,184,0.18);
+  border-radius: 16px; padding: 14px; margin-bottom: 12px;
+  position: relative; z-index: 2;
+}
+.card-title { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #94a3b8; margin-bottom: 8px; }
+.current { text-align: center; }
+.current .city { font-size: 15px; color: #94a3b8; }
+.current .temp { font-size: 58px; font-weight: 200; line-height: 1; margin: 4px 0; color: #f8fafc; }
+.current .desc { font-size: 15px; color: #cbd5e1; }
+#temp-chart { width: 100%; display: block; }
+#map { height: 220px; border-radius: 12px; margin-bottom: 10px; background: #1e293b; }
+#slider-wrap { padding: 4px 2px; }
+#hour-slider { width: 100%; accent-color: #3b82f6; margin: 6px 0 8px; }
+#slider-label { text-align: center; font-size: 13px; color: #cbd5e1; font-variant-numeric: tabular-nums; }
+#slider-label b { color: #f1f5f9; }
+.daily-list { display: flex; flex-direction: column; gap: 6px; }
+.daily-item {
+  display: grid; grid-template-columns: 62px 30px 1fr auto;
+  align-items: center; gap: 8px;
+  padding: 9px 10px; background: rgba(15,23,42,0.55);
+  border-radius: 10px; font-size: 14px;
+}
+.daily-item .day { color: #cbd5e1; font-weight: 600; font-size: 13px; }
+.daily-item .icon { font-size: 20px; text-align: center; }
+.daily-item .bar { height: 6px; background: rgba(148,163,184,0.2); border-radius: 3px; position: relative; overflow: hidden; margin-bottom: 4px; }
+.daily-item .bar-fill { position: absolute; top: 0; height: 100%; border-radius: 3px; background: linear-gradient(90deg,#38bdf8,#fbbf24,#ef4444); }
+.daily-item .pop { font-size: 11px; color: #60a5fa; }
+.daily-item .temps { font-variant-numeric: tabular-nums; color: #94a3b8; font-size: 12px; text-align: right; white-space: nowrap; }
+.daily-item .temps b { color: #f1f5f9; font-weight: 700; font-size: 14px; }
+.loading { text-align: center; padding: 40px 20px; color: #94a3b8; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="alarm-overlay"></div>
+<canvas id="fx"></canvas>
+<div id="app">
+  <div class="reminder-bar" id="reminder-bar">
+    <input class="rem-input" type="text" placeholder="1. hatırlatıcı..." maxlength="90">
+    <input class="rem-input" type="text" placeholder="2. hatırlatıcı..." maxlength="90">
+    <input class="rem-input" type="text" placeholder="3. hatırlatıcı..." maxlength="90">
+  </div>
+  <div id="content"><div class="loading">Hava durumu yükleniyor…</div></div>
+</div>
+
+<script>
+/* ---------- HAVA DURUMU KODLARI ---------- */
+const WCODE = {
+  0:['Açık','☀️'],1:['Az bulutlu','🌤️'],2:['Parçalı bulutlu','⛅'],3:['Kapalı','☁️'],
+  45:['Sisli','🌫️'],48:['Kırağılı sis','🌫️'],
+  51:['Hafif çisenti','🌦️'],53:['Çisenti','🌦️'],55:['Yoğun çisenti','🌧️'],
+  56:['Dondurucu çisenti','🌧️'],57:['Yoğun dondurucu çisenti','🌧️'],
+  61:['Hafif yağmur','🌦️'],63:['Yağmur','🌧️'],65:['Şiddetli yağmur','🌧️'],
+  66:['Dondurucu yağmur','🌧️'],67:['Şiddetli dondurucu yağmur','🌧️'],
+  71:['Hafif kar','🌨️'],73:['Kar','🌨️'],75:['Yoğun kar','❄️'],77:['Kar taneleri','❄️'],
+  80:['Hafif sağanak','🌦️'],81:['Sağanak','🌧️'],82:['Şiddetli sağanak','⛈️'],
+  85:['Hafif kar sağanağı','🌨️'],86:['Yoğun kar sağanağı','❄️'],
+  95:['Gök gürültülü fırtına','⛈️'],96:['DOLU FIRTINASI','⛈️'],99:['ŞİDDETLİ DOLU','🌩️']
+};
+
+/* ---------- HATIRLATICI ---------- */
+const REM_KEY = 'weather_reminders_v1';
+const remInputs = [...document.querySelectorAll('.rem-input')];
+const reminderBar = document.getElementById('reminder-bar');
+
+function updateReminderVisuals() {
+  remInputs.forEach(inp => inp.classList.toggle('filled', inp.value.trim() !== ''));
+  reminderBar.classList.toggle('all-filled', remInputs.every(i => i.value.trim() !== ''));
+}
+try {
+  const saved = JSON.parse(localStorage.getItem(REM_KEY) || '["","",""]');
+  remInputs.forEach((inp, i) => inp.value = saved[i] || '');
+} catch(e) {}
+remInputs.forEach(inp => inp.addEventListener('input', () => {
+  localStorage.setItem(REM_KEY, JSON.stringify(remInputs.map(i => i.value)));
+  updateReminderVisuals();
+}));
+updateReminderVisuals();
+
+/* ---------- SES / ALARM ---------- */
+let audioCtx = null, alarmInterval = null, hailDismissed = false;
+
+function ensureAudio() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch(e) {}
+}
+document.addEventListener('touchstart', ensureAudio, { once: true });
+document.addEventListener('click', ensureAudio, { once: true });
+
+function playAlarm() {
+  ensureAudio();
+  if (!audioCtx) return;
+  const beep = () => {
+    try {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.type = 'square';
+      const t = audioCtx.currentTime;
+      osc.frequency.setValueAtTime(880, t);
+      osc.frequency.setValueAtTime(1320, t + 0.12);
+      osc.frequency.setValueAtTime(880, t + 0.24);
+      osc.frequency.setValueAtTime(1320, t + 0.36);
+      gain.gain.setValueAtTime(0.14, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.55);
+      osc.start(t); osc.stop(t + 0.55);
+    } catch(e) {}
+  };
+  beep();
+  if (alarmInterval) clearInterval(alarmInterval);
+  alarmInterval = setInterval(beep, 650);
+}
+function stopAlarm() {
+  if (alarmInterval) { clearInterval(alarmInterval); alarmInterval = null; }
+}
+
+function triggerHailAlarm() {
+  if (hailDismissed) return;
+  document.body.classList.add('alarm-active');
+  const banner = document.createElement('div');
+  banner.id = 'hail-banner';
+  banner.innerHTML = `
+    <div class="hail-banner-inner">
+      <span>⚠️ DOLU UYARISI! ⚠️</span>
+      <button id="dismiss-alarm">DURDUR</button>
+    </div>`;
+  const app = document.getElementById('app');
+  app.insertBefore(banner, reminderBar);
+  playAlarm();
+  document.getElementById('dismiss-alarm').addEventListener('click', () => {
+    hailDismissed = true;
+    document.body.classList.remove('alarm-active');
+    banner.remove();
+    stopAlarm();
+  });
+}
+
+/* ---------- YAĞMUR / KAR EFEKTİ (GÜÇLENDİRİLMİŞ) ---------- */
+const fx = document.getElementById('fx');
+const fxctx = fx.getContext('2d');
+let fxType = null, particles = [];
+
+function resizeFx() { fx.width = innerWidth; fx.height = innerHeight; }
+resizeFx();
+
+function setEffect(type, pop = 0) {
+  fxType = type; particles = [];
+  if (!type) { fxctx.clearRect(0,0,fx.width,fx.height); return; }
+
+  if (type === 'rain') {
+    // pop (0-100) → yoğunluk ve sayı ölçeklenir
+    const intensity = 1 + (pop / 100) * 2.5;          // 1.0 → 3.5x
+    const count = Math.floor(100 + pop * 3.5);        // 100 → 450 damla
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x: Math.random()*fx.width,
+        y: Math.random()*fx.height,
+        v: (9 + Math.random()*6) * intensity,
+        s: (8 + Math.random()*8) * intensity,
+        o: 0.25 + Math.random()*0.5,
+        w: 1 + intensity * 0.6,
+        tilt: 0.4 + intensity * 0.35
+      });
+    }
+  } else if (type === 'snow') {
+    const count = Math.floor(70 + pop * 2.5);
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x: Math.random()*fx.width,
+        y: Math.random()*fx.height,
+        v: 0.4 + Math.random()*1.2,
+        s: 1.4 + Math.random()*2.6,
+        o: 0.2 + Math.random()*0.45
+      });
+    }
+  }
+}
+
+function fxLoop() {
+  fxctx.clearRect(0, 0, fx.width, fx.height);
+  if (fxType === 'rain') {
+    fxctx.strokeStyle = 'rgba(174,214,241,1)';
+    for (const p of particles) {
+      fxctx.globalAlpha = p.o;
+      fxctx.lineWidth = p.w;
+      fxctx.beginPath();
+      fxctx.moveTo(p.x, p.y);
+      fxctx.lineTo(p.x - p.tilt * 2, p.y + p.s);
+      fxctx.stroke();
+      p.y += p.v;
+      p.x -= p.tilt;
+      if (p.y > fx.height + 20) { p.y = -20; p.x = Math.random()*fx.width; }
+      if (p.x < -20) p.x = fx.width + 20;
+    }
+  } else if (fxType === 'snow') {
+    fxctx.fillStyle = '#ffffff';
+    for (const p of particles) {
+      fxctx.globalAlpha = p.o;
+      fxctx.beginPath();
+      fxctx.arc(p.x, p.y, p.s, 0, Math.PI*2);
+      fxctx.fill();
+      p.y += p.v;
+      p.x += Math.sin(p.y/50) * 0.5;
+      if (p.y > fx.height + 10) { p.y = -10; p.x = Math.random()*fx.width; }
+    }
+  }
+  fxctx.globalAlpha = 1;
+  requestAnimationFrame(fxLoop);
+}
+fxLoop();
+
+/* ---------- DURUM & API ---------- */
+const state = { lat: 41.0082, lon: 28.9784, data: null, startIdx: 0 };
+
+function getPosition() {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) return resolve(null);
+    navigator.geolocation.getCurrentPosition(
+      p => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
+      () => resolve(null),
+      { timeout: 8000, maximumAge: 600000 }
+    );
+  });
+}
+
+async function fetchWeather(lat, lon) {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+    `&hourly=temperature_2m,precipitation_probability,weathercode` +
+    `&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max` +
+    `&timezone=auto&forecast_days=7`;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('API');
+  return r.json();
+}
+
+function findStartIdx(times) {
+  const now = new Date();
+  const target = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}T${String(now.getHours()).padStart(2,'0')}:00`;
+  let idx = times.indexOf(target);
+  if (idx < 0) for (let i=0;i<times.length;i++) if (times[i] >= target) { idx = i; break; }
+  return idx < 0 ? 0 : idx;
+}
+
+/* ---------- RENDER ---------- */
+function renderAll(data) {
+  state.data = data;
+  state.startIdx = findStartIdx(data.hourly.time);
+  renderCurrent(data);
+  renderDaily(data);
+  renderSlider(data);
+  setupMap();
+  redrawChart();
+
+  const eff = decideEffect(data.hourly, state.startIdx);
+  setEffect(eff.type, eff.pop);
+
+  if (hasHail(data.hourly, state.startIdx)) triggerHailAlarm();
+}
+
+function renderCurrent(data) {
+  const h = data.hourly, i = state.startIdx;
+  const temp = Math.round(h.temperature_2m[i]);
+  const [desc, icon] = WCODE[h.weathercode[i]] || ['Bilinmiyor','❓'];
+  const pop = h.precipitation_probability[i] || 0;
+  const city = (data.timezone || '').split('/').pop().replace(/_/g,' ');
+  document.getElementById('content').innerHTML = `
+    <div class="card current">
+      <div class="city">${city}</div>
+      <div class="temp">${temp}°</div>
+      <div class="desc">${icon} ${desc} · Yağış %${pop}</div>
+    </div>
+    <div class="card"><div class="card-title">Gün İçi Sıcaklık</div><canvas id="temp-chart"></canvas></div>
+    <div class="card">
+      <div class="card-title">Saatlik Yağış Haritası</div>
+      <div id="map"></div>
+      <div id="slider-wrap">
+        <input type="range" id="hour-slider" min="0" max="23" value="0" step="1">
+        <div id="slider-label"></div>
+      </div>
+    </div>
+    <div class="card"><div class="card-title">7 Günlük Tahmin</div><div class="daily-list" id="daily-list"></div></div>
+  `;
+}
+
+function renderDaily(data) {
+  const d = data.daily, days = ['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'];
+  const list = document.getElementById('daily-list');
+  if (!list) return;
+  const allMin = Math.min(...d.temperature_2m_min);
+  const allMax = Math.max(...d.temperature_2m_max);
+  const range = Math.max(allMax - allMin, 1);
+  list.innerHTML = d.time.map((t, i) => {
+    const date = new Date(t + 'T00:00');
+    const day = i === 0 ? 'Bugün' : days[date.getDay()];
+    const [, icon] = WCODE[d.weathercode[i]] || ['','❓'];
+    const min = Math.round(d.temperature_2m_min[i]);
+    const max = Math.round(d.temperature_2m_max[i]);
+    const pop = d.precipitation_probability_max[i] || 0;
+    const left = ((min - allMin) / range) * 100;
+    const width = Math.max(((max - min) / range) * 100, 4);
+    const isHail = d.weathercode[i] === 96 || d.weathercode[i] === 99;
+    return `<div class="daily-item"${isHail ? ' style="box-shadow:0 0 12px #ff0044;border:1px solid #ff0044"' : ''}>
+        <span class="day">${day}</span>
+        <span class="icon">${icon}</span>
+        <div>
+          <div class="bar"><div class="bar-fill" style="left:${left}%;width:${width}%"></div></div>
+          <div class="pop">💧 %${pop}${isHail ? ' · <b style="color:#ff0044">DOLU</b>' : ''}</div>
+        </div>
+        <span class="temps"><b>${max}°</b> ${min}°</span>
+      </div>`;
+  }).join('');
+}
+
+/* ---------- HARİTA & SLIDER ---------- */
+let map = null, rainCircle = null;
+
+function setupMap() {
+  const lat = state.lat, lon = state.lon;
+  if (map) { try { map.remove(); } catch(e){} map = null; }
+  map = L.map('map', { zoomControl: false, attributionControl: false }).setView([lat, lon], 11);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map);
+  rainCircle = L.circle([lat, lon], {
+    radius: 4000, color: '#3b82f6', fillColor: '#3b82f6', fillOpacity: 0.28, weight: 2
+  }).addTo(map);
+  setTimeout(() => { if (map) map.invalidateSize(); }, 60);
+}
+function updateMap(pop) {
+  if (!rainCircle) return;
+  const color = pop >= 70 ? '#ef4444' : pop >= 40 ? '#3b82f6' : pop >= 20 ? '#60a5fa' : '#94a3b8';
+  rainCircle.setStyle({ color, fillColor: color });
+  rainCircle.setRadius(3000 + pop * 90);
+}
+function renderSlider(data) {
+  const slider = document.getElementById('hour-slider');
+  const label = document.getElementById('slider-label');
+  if (!slider) return;
+  const h = data.hourly, start = state.startIdx;
+  function update() {
+    const offset = +slider.value;
+    const i = Math.min(start + offset, h.time.length - 1);
+    const timeStr = h.time[i].slice(11,16);
+    const pop = h.precipitation_probability[i] || 0;
+    const temp = Math.round(h.temperature_2m[i]);
+    const [desc] = WCODE[h.weathercode[i]] || [''];
+    const c = pop >= 60 ? '#ef4444' : pop >= 30 ? '#3b82f6' : '#94a3b8';
+    label.innerHTML = `<b>${timeStr}</b> · ${temp}° · ${desc} · Yağış <b style="color:${c}">%${pop}</b>`;
+    updateMap(pop);
+  }
+  slider.addEventListener('input', update);
+  update();
+}
+
+/* ---------- SICAKLIK GRAFİĞİ ---------- */
+function redrawChart() {
+  const c = document.getElementById('temp-chart');
+  if (!c || !state.data) return;
+  const wrap = c.parentElement;
+  const W = Math.max(wrap.clientWidth - 28, 200), H = 130;
+  const dpr = window.devicePixelRatio || 1;
+  c.width = W * dpr; c.height = H * dpr;
+  c.style.height = H + 'px';
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const h = state.data.hourly, start = state.startIdx, N = 24;
+  const pts = [];
+  for (let k = 0; k < N; k++) {
+    const i = Math.min(start + k, h.time.length - 1);
+    pts.push({ t: h.time[i], v: h.temperature_2m[i] });
+  }
+  const vals = pts.map(p => p.v);
+  const mn = Math.min(...vals), mx = Math.max(...vals);
+  const range = Math.max(mx - mn, 1);
+  const padX = 26, padY = 22;
+  const xw = W - padX * 2, yh = H - padY * 2;
+  const X = i => padX + (i / (N - 1)) * xw;
+  const Y = v => padY + (1 - (v - mn) / range) * yh;
+  ctx.strokeStyle = 'rgba(148,163,184,0.15)';
+  ctx.lineWidth = 1;
+  for (let g = 0; g <= 3; g++) {
+    const gy = padY + (g / 3) * yh;
+    ctx.beginPath(); ctx.moveTo(padX, gy); ctx.lineTo(W - padX, gy); ctx.stroke();
+  }
+  const grad = ctx.createLinearGradient(0, padY, 0, H - padY);
+  grad.addColorStop(0, 'rgba(56,189,248,0.45)');
+  grad.addColorStop(1, 'rgba(56,189,248,0)');
+  ctx.beginPath(); ctx.moveTo(X(0), H - padY);
+  pts.forEach((p, i) => ctx.lineTo(X(i), Y(p.v)));
+  ctx.lineTo(X(N - 1), H - padY); ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.beginPath();
+  pts.forEach((p, i) => { i ? ctx.lineTo(X(i), Y(p.v)) : ctx.moveTo(X(i), Y(p.v)); });
+  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.textAlign = 'center'; ctx.font = '11px -apple-system, sans-serif';
+  pts.forEach((p, i) => {
+    const px = X(i), py = Y(p.v);
+    ctx.beginPath(); ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#38bdf8'; ctx.fill();
+    if (i % 3 === 0 || i === N - 1) {
+      ctx.fillStyle = '#94a3b8'; ctx.fillText(p.t.slice(11, 16), px, H - 4);
+      ctx.fillStyle = '#f1f5f9'; ctx.fillText(Math.round(p.v) + '°', px, py - 8);
+    }
+  });
+}
+
+/* ---------- EFEKT VE DOLU KARARI ---------- */
+function decideEffect(hourly, startIdx) {
+  let snow = 0, rain = 0, maxPop = 0;
+  for (let k = 0; k < 24; k++) {
+    const i = startIdx + k;
+    if (i >= hourly.weathercode.length) break;
+    const c = hourly.weathercode[i];
+    const pop = hourly.precipitation_probability[i] || 0;
+    if (pop > maxPop) maxPop = pop;
+    if ((c >= 71 && c <= 77) || c === 85 || c === 86) snow++;
+    else if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95) rain++;
+  }
+  let type = null;
+  if (snow > 0 && snow >= rain) type = 'snow';
+  else if (rain > 0) type = 'rain';
+  return { type, pop: maxPop };
+}
+
+function hasHail(hourly, startIdx) {
+  for (let k = 0; k < 24; k++) {
+    const i = startIdx + k;
+    if (i >= hourly.weathercode.length) break;
+    const c = hourly.weathercode[i];
+    if (c === 96 || c === 99) return true;
+  }
+  return false;
+}
+
+/* ---------- BAŞLAT ---------- */
+addEventListener('resize', () => { resizeFx(); redrawChart(); });
+
+async function init() {
+  const pos = await getPosition();
+  if (pos) { state.lat = pos.lat; state.lon = pos.lon; }
+  try {
+    const data = await fetchWeather(state.lat, state.lon);
+    renderAll(data);
+  } catch (e) {
+    document.getElementById('content').innerHTML =
+      '<div class="loading">Hava durumu alınamadı.<br>İnternet bağlantınızı kontrol edin.</div>';
+  }
+}
+init();
+</script>
+</body>
+</html>
