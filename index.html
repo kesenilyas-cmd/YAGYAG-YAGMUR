@@ -60,7 +60,6 @@ body.alarm-active { animation: alarmBody 0.8s linear infinite; }
 @keyframes alarmRainbow { 0%{background-position:0% 50%} 100%{background-position:400% 50%} }
 body.alarm-active #alarm-overlay { display: block; }
 
-/* ---------- HATIRLATICI BAR (daha geniş) ---------- */
 .reminder-bar {
   position: sticky; top: 0; z-index: 50;
   background: linear-gradient(135deg, #ff6b9d, #c44569, #8b5cf6, #ff6b9d);
@@ -482,10 +481,14 @@ function findStartIdx(times) {
   return idx < 0 ? 0 : idx;
 }
 
-/* ---------- DİNAMİK UYGULAMA İKONU ---------- */
+/* ---------- DİNAMİK UYGULAMA İKONU (anlık sıcaklık + renk) ---------- */
 function updateAppIcon() {
   const h = state.data.hourly;
   const start = state.startIdx;
+  const curTemp = Math.round(h.temperature_2m[start]);
+  const curCode = h.weathercode[start] || 0;
+
+  // 24 saatlik renk belirleme
   let hasSnow = false, hasRain = false;
   for (let k = 0; k < 24; k++) {
     const i = start + k;
@@ -501,6 +504,7 @@ function updateAppIcon() {
   canvas.width = size; canvas.height = size;
   const ctx = canvas.getContext('2d');
 
+  // Yuvarlatılmış kare arkaplan
   const r = 40;
   ctx.fillStyle = color;
   ctx.beginPath();
@@ -516,45 +520,35 @@ function updateAppIcon() {
   ctx.closePath();
   ctx.fill();
 
-  ctx.strokeStyle = '#ffffff';
-  ctx.fillStyle = '#ffffff';
-  ctx.lineCap = 'round';
-  const cx = size/2, cy = size/2;
-
-  if (hasSnow) {
-    ctx.lineWidth = 11;
-    const L = 42;
-    for (let a = 0; a < 6; a++) {
-      const ang = a * Math.PI / 3;
-      ctx.beginPath();
-      ctx.moveTo(cx - Math.cos(ang)*L, cy - Math.sin(ang)*L);
-      ctx.lineTo(cx + Math.cos(ang)*L, cy + Math.sin(ang)*L);
-      ctx.stroke();
-    }
-  } else if (hasRain) {
-    ctx.lineWidth = 12;
-    for (let k = -1; k <= 1; k++) {
-      const x = cx + k*32;
-      ctx.beginPath();
-      ctx.moveTo(x + 6, cy - 32);
-      ctx.lineTo(x - 8, cy + 32);
-      ctx.stroke();
-    }
-  } else {
-    ctx.beginPath();
-    ctx.arc(cx, cy, 28, 0, Math.PI*2);
-    ctx.fill();
-    ctx.lineWidth = 10;
-    for (let a = 0; a < 8; a++) {
-      const ang = a * Math.PI / 4;
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(ang)*42, cy + Math.sin(ang)*42);
-      ctx.lineTo(cx + Math.cos(ang)*58, cy + Math.sin(ang)*58);
-      ctx.stroke();
-    }
+  // Anlık sıcaklık yazısı (sığdırmak için otomatik boyutlandırma)
+  const tempStr = curTemp + '°';
+  const fontStack = '-apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif';
+  let fontSize = 110;
+  ctx.font = `bold ${fontSize}px ${fontStack}`;
+  while (ctx.measureText(tempStr).width > size - 50 && fontSize > 40) {
+    fontSize -= 5;
+    ctx.font = `bold ${fontSize}px ${fontStack}`;
   }
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(tempStr, size/2, size/2);
+
+  // Sağ alt köşede hava durumu rozeti
+  const [, emoji] = WCODE[curCode] || ['', '❓'];
+  const bx = size - 30, by = size - 30, br = 24;
+  ctx.beginPath();
+  ctx.arc(bx, by, br, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.fill();
+  ctx.font = '30px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(emoji, bx, by + 1);
 
   const dataUrl = canvas.toDataURL('image/png');
+
+  // favicon
   let link = document.getElementById('app-icon');
   if (!link) {
     link = document.createElement('link');
@@ -564,6 +558,7 @@ function updateAppIcon() {
   }
   link.href = dataUrl;
 
+  // apple-touch-icon
   let apple = document.getElementById('apple-icon');
   if (!apple) {
     apple = document.createElement('link');
