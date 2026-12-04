@@ -17,8 +17,7 @@
   --card-border: rgba(148,163,184,0.18);
   --item-bg: rgba(15,23,42,0.55);
   --item-border: rgba(148,163,184,0.15);
-  --accent-border: rgba(56,189,248,0.5);
-  --accent-glow: rgba(56,189,248,0.2);
+  --chip-bg: rgba(15,23,42,0.7);
 }
 body.sky-light {
   --txt: #0f172a;
@@ -29,8 +28,7 @@ body.sky-light {
   --card-border: rgba(15,23,42,0.08);
   --item-bg: rgba(15,23,42,0.05);
   --item-border: rgba(15,23,42,0.06);
-  --accent-border: rgba(2,132,199,0.55);
-  --accent-glow: rgba(2,132,199,0.18);
+  --chip-bg: rgba(15,23,42,0.08);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { background: #0b1120; }
@@ -147,41 +145,73 @@ body.alarm-active #alarm-overlay { display: block; }
 
 #temp-chart { width: 100%; display: block; }
 
-#slider-wrap { padding: 4px 2px; }
-#hour-slider { width: 100%; accent-color: #3b82f6; margin: 6px 0 8px; }
-#slider-label { text-align: center; font-size: 13px; color: var(--txt-desc); font-variant-numeric: tabular-nums; margin-bottom: 10px; transition: color 0.4s; }
-#slider-label b { color: var(--txt-bright); }
-
-.districts-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+/* ---------- İLÇE KARTLARI ---------- */
+.districts-list {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
 .district-card {
   background: var(--item-bg);
   border-radius: 12px;
-  padding: 10px 11px;
+  padding: 10px 12px;
   border: 1px solid var(--item-border);
-  transition: border-color 0.3s, box-shadow 0.3s, background 0.4s;
-}
-.district-card.active {
-  border-color: var(--accent-border);
-  box-shadow: 0 0 14px var(--accent-glow);
+  transition: background 0.4s, border-color 0.4s;
 }
 .district-head {
-  display: flex; align-items: center; justify-content: space-between;
-  margin-bottom: 4px;
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 8px;
 }
-.district-name { font-size: 12.5px; font-weight: 700; color: var(--txt-bright); letter-spacing: 0.3px; transition: color 0.4s; }
+.district-name {
+  flex: 1;
+  font-size: 14px; font-weight: 700;
+  color: var(--txt-bright);
+  letter-spacing: 0.3px;
+  transition: color 0.4s;
+}
 .district-icon { font-size: 20px; line-height: 1; }
 .district-pct {
   font-size: 22px; font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.5px;
-  margin-bottom: 6px;
   transition: color 0.3s;
 }
-.district-spark { width: 100%; height: 32px; display: block; overflow: visible; }
+
+.hourly-strip {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding-bottom: 2px;
+}
+.hourly-strip::-webkit-scrollbar { display: none; }
+.hour-chip {
+  flex-shrink: 0;
+  min-width: 48px;
+  background: var(--chip-bg);
+  border-radius: 8px;
+  padding: 5px 4px;
+  text-align: center;
+  transition: background 0.4s;
+}
+.hour-chip.now {
+  box-shadow: inset 0 0 0 1.5px var(--txt-bright);
+}
+.hour-chip .h-time {
+  display: block;
+  color: var(--txt-dim);
+  font-size: 10px;
+  margin-bottom: 2px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+.hour-chip .h-val {
+  display: block;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
 
 .map-legend {
   display: flex; align-items: center; gap: 6px;
@@ -317,11 +347,23 @@ function triggerHailAlarm() {
 /* ---------- YAĞMUR / KAR EFEKTİ ---------- */
 const fx = document.getElementById('fx');
 const fxctx = fx.getContext('2d');
-let fxType = null, particles = [], skyIsLight = false;
+let fxType = null, fxPop = 0, particles = [], skyIsLight = false;
 function resizeFx() { fx.width = innerWidth; fx.height = innerHeight; }
 resizeFx();
+
+function isRainCode(c) {
+  return (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
+}
+function isSnowCode(c) {
+  return (c >= 71 && c <= 77) || c === 85 || c === 86;
+}
+
 function setEffect(type, pop = 0) {
-  fxType = type; particles = [];
+  if (type === fxType) {
+    if (type === null) return;
+    if (Math.abs(pop - fxPop) < 18) return;
+  }
+  fxType = type; fxPop = pop; particles = [];
   if (!type) { fxctx.clearRect(0,0,fx.width,fx.height); return; }
   if (type === 'rain') {
     const intensity = 1 + (pop / 100) * 2.5;
@@ -436,6 +478,101 @@ function findStartIdx(times) {
   return idx < 0 ? 0 : idx;
 }
 
+/* ---------- DİNAMİK UYGULAMA İKONU ---------- */
+function updateAppIcon() {
+  const h = state.data.hourly;
+  const start = state.startIdx;
+  let hasSnow = false, hasRain = false;
+  for (let k = 0; k < 24; k++) {
+    const i = start + k;
+    if (i >= h.weathercode.length) break;
+    const c = h.weathercode[i];
+    if (isSnowCode(c)) hasSnow = true;
+    else if (isRainCode(c)) hasRain = true;
+  }
+  const color = hasSnow ? '#ef4444' : hasRain ? '#22c55e' : '#3b82f6';
+
+  const size = 192;
+  const canvas = document.createElement('canvas');
+  canvas.width = size; canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  const r = 40;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(r, 0);
+  ctx.lineTo(size-r, 0);
+  ctx.quadraticCurveTo(size, 0, size, r);
+  ctx.lineTo(size, size-r);
+  ctx.quadraticCurveTo(size, size, size-r, size);
+  ctx.lineTo(r, size);
+  ctx.quadraticCurveTo(0, size, 0, size-r);
+  ctx.lineTo(0, r);
+  ctx.quadraticCurveTo(0, 0, r, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = '#ffffff';
+  ctx.fillStyle = '#ffffff';
+  ctx.lineCap = 'round';
+  const cx = size/2, cy = size/2;
+
+  if (hasSnow) {
+    ctx.lineWidth = 11;
+    const L = 42;
+    for (let a = 0; a < 6; a++) {
+      const ang = a * Math.PI / 3;
+      ctx.beginPath();
+      ctx.moveTo(cx - Math.cos(ang)*L, cy - Math.sin(ang)*L);
+      ctx.lineTo(cx + Math.cos(ang)*L, cy + Math.sin(ang)*L);
+      ctx.stroke();
+    }
+  } else if (hasRain) {
+    ctx.lineWidth = 12;
+    for (let k = -1; k <= 1; k++) {
+      const x = cx + k*32;
+      ctx.beginPath();
+      ctx.moveTo(x + 6, cy - 32);
+      ctx.lineTo(x - 8, cy + 32);
+      ctx.stroke();
+    }
+  } else {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 28, 0, Math.PI*2);
+    ctx.fill();
+    ctx.lineWidth = 10;
+    for (let a = 0; a < 8; a++) {
+      const ang = a * Math.PI / 4;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang)*42, cy + Math.sin(ang)*42);
+      ctx.lineTo(cx + Math.cos(ang)*58, cy + Math.sin(ang)*58);
+      ctx.stroke();
+    }
+  }
+
+  const dataUrl = canvas.toDataURL('image/png');
+  let link = document.getElementById('app-icon');
+  if (!link) {
+    link = document.createElement('link');
+    link.id = 'app-icon';
+    link.rel = 'icon';
+    document.head.appendChild(link);
+  }
+  link.href = dataUrl;
+
+  let apple = document.getElementById('apple-icon');
+  if (!apple) {
+    apple = document.createElement('link');
+    apple.id = 'apple-icon';
+    apple.rel = 'apple-touch-icon';
+    document.head.appendChild(apple);
+  }
+  apple.href = dataUrl;
+
+  const theme = document.querySelector('meta[name="theme-color"]');
+  if (theme) theme.setAttribute('content', color);
+}
+
 /* ---------- GÖKYÜZÜ RENGİ ---------- */
 function getDayPeriod(hourIdx) {
   const t = state.data.hourly.time[hourIdx];
@@ -458,11 +595,10 @@ function getDayPeriod(hourIdx) {
 function getSkyStyle(hourIdx) {
   const code = state.data.hourly.weathercode[hourIdx] || 0;
   const period = getDayPeriod(hourIdx);
-  const isRain    = (code >= 51 && code <= 67) || (code >= 80 && code <= 82);
+  const isRain    = isRainCode(code) && code < 95;
   const isThunder = code >= 95;
-  const isSnow    = (code >= 71 && code <= 77) || code === 85 || code === 86;
+  const isSnow    = isSnowCode(code);
   const isFog     = code === 45 || code === 48;
-  const isClear   = code === 0 || code === 1;
   const isCloudy  = code === 2 || code === 3;
 
   if (period === 'night') {
@@ -480,13 +616,11 @@ function getSkyStyle(hourIdx) {
     if (isSnow)    return { g:'linear-gradient(180deg,#e8b8a0 0%,#f5d5c2 50%,#fce4ec 100%)', light:true };
     return                { g:'linear-gradient(180deg,#ff8a65 0%,#ffab91 50%,#ffe082 100%)', light:true };
   }
-  // day
   if (isThunder)   return { g:'linear-gradient(180deg,#1c262b 0%,#263238 50%,#37474f 100%)', light:false };
   if (isRain)      return { g:'linear-gradient(180deg,#455a64 0%,#546e7a 50%,#78909c 100%)', light:false };
   if (isSnow)      return { g:'linear-gradient(180deg,#b0bec5 0%,#cfd8dc 50%,#f5f7fa 100%)', light:true };
   if (isFog)       return { g:'linear-gradient(180deg,#cfd8dc 0%,#e0e6ea 50%,#eceff1 100%)', light:true };
   if (isCloudy)    return { g:'linear-gradient(180deg,#90a4ae 0%,#b0bec5 50%,#cfd8dc 100%)', light:true };
-  if (isClear)     return { g:'linear-gradient(180deg,#4fc3f7 0%,#81d4fa 50%,#b3e5fc 100%)', light:true };
   return                  { g:'linear-gradient(180deg,#4fc3f7 0%,#81d4fa 50%,#b3e5fc 100%)', light:true };
 }
 
@@ -501,14 +635,14 @@ function applySky(hourIdx) {
 /* ---------- RENK YARDIMCILARI ---------- */
 function popColor(pop) {
   const light = document.body.classList.contains('sky-light');
-  if (pop >= 70) return '#dc2626';
+  if (pop >= 70) return light ? '#b91c1c' : '#ef4444';
   if (pop >= 40) return light ? '#1d4ed8' : '#3b82f6';
   if (pop >= 20) return light ? '#1e40af' : '#60a5fa';
   return light ? '#475569' : '#94a3b8';
 }
 function logoColor(code) {
-  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return '#ef4444';
-  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82) || code >= 95) return '#22c55e';
+  if (isSnowCode(code)) return '#ef4444';
+  if (isRainCode(code)) return '#22c55e';
   if (code === 0 || code === 1) return '#3b82f6';
   if (code === 45 || code === 48) return '#eab308';
   return '#94a3b8';
@@ -518,13 +652,14 @@ function logoColor(code) {
 function renderAll() {
   const data = state.data;
   renderCurrent(data);
-  renderDistrictsSection();
   renderDaily(data);
   redrawChart();
-  const eff = decideEffect(data.hourly, state.startIdx);
-  setEffect(eff.type, eff.pop);
+  updateAppIcon();
   if (hasHail(data.hourly, state.startIdx)) triggerHailAlarm();
-  applyLogoAndSlider(state.startIdx);
+
+  // İlçe kartları + logo + gökyüzü + efekt: hepsi "şu anki saat"e göre
+  renderDistrictsSection();
+  applyLogoAndSky(state.startIdx);
 }
 
 function renderCurrent(data) {
@@ -543,11 +678,7 @@ function renderCurrent(data) {
     <div class="card"><div class="card-title">Gün İçi Sıcaklık</div><canvas id="temp-chart"></canvas></div>
     <div class="card">
       <div class="card-title">Sık Gittiğin Yerler · Saatlik Yağış</div>
-      <div id="slider-wrap">
-        <input type="range" id="hour-slider" min="0" max="23" value="0" step="1">
-        <div id="slider-label"></div>
-      </div>
-      <div class="districts-grid" id="districts-grid"></div>
+      <div class="districts-list" id="districts-list"></div>
       <div class="map-legend">
         <span>Yağış:</span>
         <span class="lg-item" style="background:#94a3b8">%0-19</span>
@@ -561,36 +692,48 @@ function renderCurrent(data) {
 }
 
 function renderDistrictsSection() {
-  const grid = document.getElementById('districts-grid');
-  if (!grid) return;
-  grid.innerHTML = state.districts.map((d, idx) => `
-    <div class="district-card" id="dcard-${idx}">
-      <div class="district-head">
-        <span class="district-name">${d.name}</span>
-        <span class="district-icon" id="dicon-${idx}">--</span>
-      </div>
-      <div class="district-pct" id="dpct-${idx}">%0</div>
-      <svg class="district-spark" id="dspark-${idx}" viewBox="0 0 100 32" preserveAspectRatio="none"></svg>
-    </div>
-  `).join('');
+  const list = document.getElementById('districts-list');
+  if (!list) return;
+  const start = state.startIdx;
+  const h = state.data.hourly;
 
-  const slider = document.getElementById('hour-slider');
-  const h = state.data.hourly, start = state.startIdx;
-  slider.addEventListener('input', () => {
-    const offset = +slider.value;
-    const i = Math.min(start + offset, h.time.length - 1);
-    applyLogoAndSlider(i);
-    updateDistrictsForHour(i);
-  });
-  applyLogoAndSlider(state.startIdx);
-  updateDistrictsForHour(state.startIdx);
+  list.innerHTML = state.districts.map(d => {
+    const curPop  = d.pop[start] || 0;
+    const curCode = d.code[start] || 0;
+    const [, curIcon] = WCODE[curCode] || ['', '❓'];
+    const curColor = popColor(curPop);
+
+    let chips = '';
+    for (let k = 0; k < 24; k++) {
+      const i = start + k;
+      if (i >= d.pop.length) break;
+      const pop = d.pop[i] || 0;
+      const color = popColor(pop);
+      const timeStr = h.time[i].slice(11, 16);
+      const isNow = k === 0;
+      chips += `<div class="hour-chip${isNow ? ' now' : ''}">
+        <span class="h-time">${isNow ? 'şimdi' : timeStr}</span>
+        <span class="h-val" style="color:${color}">%${pop}</span>
+      </div>`;
+    }
+
+    return `
+      <div class="district-card">
+        <div class="district-head">
+          <span class="district-name">${d.name}</span>
+          <span class="district-icon">${curIcon}</span>
+          <span class="district-pct" style="color:${curColor}">%${curPop}</span>
+        </div>
+        <div class="hourly-strip">${chips}</div>
+      </div>`;
+  }).join('');
 }
 
-function applyLogoAndSlider(globalIdx) {
+function applyLogoAndSky(globalIdx) {
   const h = state.data.hourly;
   const i = Math.min(globalIdx, h.time.length - 1);
   const code = h.weathercode[i];
-  const [, emoji] = WCODE[code] || ['','❓'];
+  const [, emoji] = WCODE[code] || ['', '❓'];
   const color = logoColor(code);
 
   const logo = document.getElementById('logo');
@@ -602,58 +745,10 @@ function applyLogoAndSlider(globalIdx) {
   }
   if (emojiEl) emojiEl.textContent = emoji;
 
-  const label = document.getElementById('slider-label');
-  if (label) {
-    const timeStr = h.time[i].slice(11,16);
-    const pop = h.precipitation_probability[i] || 0;
-    const temp = Math.round(h.temperature_2m[i]);
-    const [desc] = WCODE[code] || [''];
-    const c = pop >= 60 ? '#ef4444' : pop >= 30 ? '#3b82f6' : (document.body.classList.contains('sky-light') ? '#475569' : '#94a3b8');
-    label.innerHTML = `<b>${timeStr}</b> · ${temp}° · ${desc} · Yağış <b style="color:${c}">%${pop}</b>`;
-  }
-
   applySky(i);
-}
 
-function updateDistrictsForHour(globalIdx) {
-  const start = state.startIdx;
-  state.districts.forEach((d, idx) => {
-    const pop = d.pop[globalIdx] || 0;
-    const code = d.code[globalIdx] || 0;
-    const [, icon] = WCODE[code] || ['','❓'];
-    const pctEl = document.getElementById('dpct-' + idx);
-    const iconEl = document.getElementById('dicon-' + idx);
-    const sparkEl = document.getElementById('dspark-' + idx);
-    const cardEl = document.getElementById('dcard-' + idx);
-    if (!pctEl) return;
-
-    const color = popColor(pop);
-    pctEl.textContent = '%' + pop;
-    pctEl.style.color = color;
-    iconEl.textContent = icon;
-    iconEl.style.filter = `drop-shadow(0 0 6px ${color}aa)`;
-
-    const isCurrent = (globalIdx === start);
-    cardEl.classList.toggle('active', isCurrent);
-
-    const pops = [];
-    for (let k = 0; k < 24; k++) pops.push(d.pop[start + k] || 0);
-    const pts = pops.map((p, k) => {
-      const x = (k / 23) * 100;
-      const y = 30 - (p / 100) * 26 - 2;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    }).join(' ');
-    const avgColor = popColor(Math.max(...pops));
-    const selX = ((globalIdx - start) / 23) * 100;
-    const selY = 30 - (pop / 100) * 26 - 2;
-    const ptFill = skyIsLight ? '#0f172a' : '#ffffff';
-
-    sparkEl.innerHTML = `
-      <polyline points="${pts}" fill="none" stroke="${avgColor}" stroke-width="2"
-                stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" opacity="0.85"/>
-      <circle cx="${selX.toFixed(1)}" cy="${selY.toFixed(1)}" r="2.6" fill="${ptFill}" stroke="${color}" stroke-width="1.5"/>
-    `;
-  });
+  const eff = decideEffect(h, i);
+  setEffect(eff.type, eff.pop);
 }
 
 function renderDaily(data) {
@@ -749,22 +844,13 @@ function redrawChart() {
   });
 }
 
-/* ---------- EFEKT VE DOLU KARARI ---------- */
-function decideEffect(hourly, startIdx) {
-  let snow = 0, rain = 0, maxPop = 0;
-  for (let k = 0; k < 24; k++) {
-    const i = startIdx + k;
-    if (i >= hourly.weathercode.length) break;
-    const c = hourly.weathercode[i];
-    const pop = hourly.precipitation_probability[i] || 0;
-    if (pop > maxPop) maxPop = pop;
-    if ((c >= 71 && c <= 77) || c === 85 || c === 86) snow++;
-    else if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95) rain++;
-  }
-  let type = null;
-  if (snow > 0 && snow >= rain) type = 'snow';
-  else if (rain > 0) type = 'rain';
-  return { type, pop: maxPop };
+/* ---------- EFEKT KARARI (SADECE O ANKİ SAAT) ---------- */
+function decideEffect(hourly, hourIdx) {
+  const code = hourly.weathercode[hourIdx] || 0;
+  const pop = hourly.precipitation_probability[hourIdx] || 0;
+  if (isSnowCode(code)) return { type: 'snow', pop };
+  if (isRainCode(code)) return { type: 'rain', pop };
+  return { type: null, pop: 0 };
 }
 function hasHail(hourly, startIdx) {
   for (let k = 0; k < 24; k++) {
