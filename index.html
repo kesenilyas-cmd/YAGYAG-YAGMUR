@@ -135,43 +135,14 @@ body.alarm-active #alarm-overlay { display: block; }
 .card-title { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--txt-dim); margin-bottom: 8px; transition: color 0.4s; }
 
 .current { text-align: center; }
-
-/* ---------- LOGO (not varsa üst kısım gökkuşağı) ---------- */
 .logo {
   width: 92px; height: 92px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   margin: 4px auto 10px;
   border: 2.5px solid rgba(255,255,255,0.2);
-  position: relative;
-  overflow: hidden;
   transition: background 0.5s, border-color 0.5s, box-shadow 0.5s;
 }
-.logo-emoji {
-  font-size: 48px; line-height: 1;
-  filter: drop-shadow(0 0 6px rgba(0,0,0,0.3));
-  position: relative;
-  z-index: 2;
-}
-/* Not varsa logonun üst yarısı gökkuşağı bandı */
-.logo.has-reminder::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  height: 50%;
-  background: linear-gradient(90deg,
-    #ff0044, #ff7700, #ffdd00, #33cc33,
-    #00ccff, #4466ff, #aa33ff, #ff0044);
-  background-size: 400% 100%;
-  animation: rainbowSlide 2.5s linear infinite;
-  opacity: 0.92;
-  z-index: 1;
-  pointer-events: none;
-}
-@keyframes rainbowSlide {
-  0%   { background-position: 0% 50%; }
-  100% { background-position: 400% 50%; }
-}
-
+.logo-emoji { font-size: 48px; line-height: 1; filter: drop-shadow(0 0 6px rgba(0,0,0,0.3)); }
 .current .city { font-size: 15px; color: var(--txt-dim); transition: color 0.4s; }
 .current .temp { font-size: 58px; font-weight: 200; line-height: 1; margin: 4px 0; color: var(--txt-bright); transition: color 0.4s; }
 .current .desc { font-size: 15px; color: var(--txt-desc); transition: color 0.4s; }
@@ -312,13 +283,12 @@ const DISTRICTS = [
 const REM_KEY = 'weather_reminders_v1';
 const remInputs = [...document.querySelectorAll('.rem-input')];
 const reminderBar = document.getElementById('reminder-bar');
+
 function updateReminderVisuals() {
   remInputs.forEach(inp => inp.classList.toggle('filled', inp.value.trim() !== ''));
   reminderBar.classList.toggle('all-filled', remInputs.every(i => i.value.trim() !== ''));
-  // Logo'ya gökkuşağı efekti: herhangi bir satır doluysa
-  const hasAny = remInputs.some(i => i.value.trim() !== '');
-  const logo = document.getElementById('logo');
-  if (logo) logo.classList.toggle('has-reminder', hasAny);
+  // Uygulama simgesini not durumuna göre yeniden çiz
+  updateAppIcon();
 }
 try {
   const saved = JSON.parse(localStorage.getItem(REM_KEY) || '["","",""]');
@@ -513,12 +483,18 @@ function findStartIdx(times) {
   return idx < 0 ? 0 : idx;
 }
 
-/* ---------- DİNAMİK UYGULAMA İKONU ---------- */
+/* ---------- TELEFON UYGULAMA İKONU ----------
+   Not varsa: ikon TAMAMEN GÖKKUŞAĞI renkli
+   Not yoksa: ikon hava durumuna göre renkli (yeşil/kırmızı/mavi)
+   Sıcaklık her iki durumda da ortada beyaz yazıyla görünür.  */
 function updateAppIcon() {
+  if (!state.data) return; // hava verisi gelmeden ikon çizme
   const h = state.data.hourly;
   const start = state.startIdx;
   const curTemp = Math.round(h.temperature_2m[start]);
   const curCode = h.weathercode[start] || 0;
+
+  const hasReminder = remInputs.some(i => i.value.trim() !== '');
 
   let hasSnow = false, hasRain = false;
   for (let k = 0; k < 24; k++) {
@@ -528,28 +504,44 @@ function updateAppIcon() {
     if (isSnowCode(c)) hasSnow = true;
     else if (isRainCode(c)) hasRain = true;
   }
-  const color = hasSnow ? '#ef4444' : hasRain ? '#22c55e' : '#3b82f6';
+  const weatherColor = hasSnow ? '#ef4444' : hasRain ? '#22c55e' : '#3b82f6';
 
   const size = 192;
   const canvas = document.createElement('canvas');
   canvas.width = size; canvas.height = size;
   const ctx = canvas.getContext('2d');
 
-  const r = 40;
-  ctx.fillStyle = color;
+  // Yuvarlatılmış kare arkaplan
+  const rr = 40;
   ctx.beginPath();
-  ctx.moveTo(r, 0);
-  ctx.lineTo(size-r, 0);
-  ctx.quadraticCurveTo(size, 0, size, r);
-  ctx.lineTo(size, size-r);
-  ctx.quadraticCurveTo(size, size, size-r, size);
-  ctx.lineTo(r, size);
-  ctx.quadraticCurveTo(0, size, 0, size-r);
-  ctx.lineTo(0, r);
-  ctx.quadraticCurveTo(0, 0, r, 0);
+  ctx.moveTo(rr, 0);
+  ctx.lineTo(size-rr, 0);
+  ctx.quadraticCurveTo(size, 0, size, rr);
+  ctx.lineTo(size, size-rr);
+  ctx.quadraticCurveTo(size, size, size-rr, size);
+  ctx.lineTo(rr, size);
+  ctx.quadraticCurveTo(0, size, 0, size-rr);
+  ctx.lineTo(0, rr);
+  ctx.quadraticCurveTo(0, 0, rr, 0);
   ctx.closePath();
+
+  if (hasReminder) {
+    // TAMAMEN GÖKKUŞAĞI arkaplan
+    const grad = ctx.createLinearGradient(0, 0, size, size);
+    grad.addColorStop(0.00, '#ff0044');
+    grad.addColorStop(0.16, '#ff7700');
+    grad.addColorStop(0.33, '#ffdd00');
+    grad.addColorStop(0.50, '#33cc33');
+    grad.addColorStop(0.66, '#00ccff');
+    grad.addColorStop(0.83, '#4466ff');
+    grad.addColorStop(1.00, '#aa33ff');
+    ctx.fillStyle = grad;
+  } else {
+    ctx.fillStyle = weatherColor;
+  }
   ctx.fill();
 
+  // Sıcaklık yazısı (otomatik boyut)
   const tempStr = curTemp + '°';
   const fontStack = '-apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif';
   let fontSize = 110;
@@ -558,11 +550,21 @@ function updateAppIcon() {
     fontSize -= 5;
     ctx.font = `bold ${fontSize}px ${fontStack}`;
   }
+  // Gökkuşağı arkaplanda okunabilirlik için hafif gölge
+  if (hasReminder) {
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 2;
+  }
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(tempStr, size/2, size/2);
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
 
+  // Sağ alt köşede hava durumu rozeti
   const [, emoji] = WCODE[curCode] || ['', '❓'];
   const bx = size - 30, by = size - 30, br = 24;
   ctx.beginPath();
@@ -595,7 +597,7 @@ function updateAppIcon() {
   apple.href = dataUrl;
 
   const theme = document.querySelector('meta[name="theme-color"]');
-  if (theme) theme.setAttribute('content', color);
+  if (theme) theme.setAttribute('content', weatherColor);
 }
 
 /* ---------- GÖKYÜZÜ RENGİ ---------- */
@@ -683,8 +685,6 @@ function renderAll() {
   if (hasHail(data.hourly, state.startIdx)) triggerHailAlarm();
   renderDistrictsSection();
   applyLogoAndSky(state.startIdx);
-  // Logo DOM'a geldikten sonra hatırlatma görsellerini uygula
-  updateReminderVisuals();
 }
 
 function renderCurrent(data) {
@@ -898,6 +898,7 @@ async function init() {
     state.startIdx = findStartIdx(state.data.hourly.time);
     await fetchDistrictData();
     renderAll();
+    updateReminderVisuals(); // açılışta localStorage'daki notlara göre ikonu günceller
   } catch (e) {
     document.getElementById('content').innerHTML =
       '<div class="loading">Hava durumu alınamadı.<br>İnternet bağlantınızı kontrol edin.</div>';
